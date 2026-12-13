@@ -312,7 +312,7 @@ function renderKid(k, asParent) {
       ${k.pending ? `<div class="pend">+ ${money(k.pending)} ממתין לאישור הורה</div>` : ''}
       <div class="row" style="margin-top:12px">
         <div class="stat"><span class="muted">שמור למעשר</span><b>${money(Math.max(k.maaser, 0))}</b></div>
-        <div class="stat"><span class="muted">דמי כיס בשבוע</span><b>${money(k.weekly)}</b></div>
+        ${k.weekly ? `<div class="stat"><span class="muted">דמי כיס בשבוע</span><b>${money(k.weekly)}</b></div>` : ''}
       </div>
     </div>
     <div class="actions">
@@ -439,13 +439,20 @@ async function smsSetup() {
 function addKidForm() {
   modal(`<h2 style="margin-top:0">הוספת ילד</h2>
     <label>שם</label><input name="name" maxlength="30" required>
-    <label>תאריך לידה</label><input name="born" type="date" max="${today()}" required>
-    <div class="row">
-      <div><label>דמי כיס עד גיל 13</label><input name="under13" type="number" step="0.01" min="0" value="7" required></div>
-      <div><label>מגיל 13</label><input name="from13" type="number" step="0.01" min="0" value="10" required></div>
+    <label>תאריך לידה (לא חובה)</label><input name="born" type="date" max="${today()}">
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input name="noAllowance" type="checkbox" style="width:auto"> בלי דמי כיס – רק ניהול כסף</label>
+    <div class="row" id="allow">
+      <div><label>דמי כיס עד גיל 13</label><input name="under13" type="number" step="0.01" min="0" value="7"></div>
+      <div><label>מגיל 13</label><input name="from13" type="number" step="0.01" min="0" value="10"></div>
     </div>
-    <p class="muted">אחרי ההוספה: להיכנס לילד ← הגדרות, ולקבוע לו קוד וטלפון. דמי הכיס יתחילו במוצאי השבת הקרובה.</p>`,
-    d => api('addKid', d).then(() => toast('נוסף')));
+    <label>סכום התחלתי (₪)</label><input name="opening" type="number" step="0.01" min="0" value="0">
+    <p class="muted">אחרי ההוספה: להיכנס לילד ← הגדרות, ולקבוע לו קוד וטלפון.</p>`,
+    d => {
+      if (d.noAllowance) { d.under13 = 0; d.from13 = 0; }
+      return api('addKid', d).then(() => toast('נוסף'));
+    });
+  const f = document.querySelector('.modal form');
+  f.noAllowance.onchange = () => { document.getElementById('allow').style.display = f.noAllowance.checked ? 'none' : ''; };
 }
 
 function pinsForm() {
