@@ -264,7 +264,8 @@ function renderParent() {
           <button class="small good" data-ok="${t.id}">אישור</button><button class="small bad" data-no="${t.id}">דחייה</button></div></div>`).join('')
       : '<div class="muted">אין בקשות</div>'}</div>
     <h2>הגדרות</h2>
-    <div class="card row"><button class="light" id="pins">קודים</button><button class="light" id="sms">חיבור SMS</button></div>`;
+    <div class="card row"><button class="light" id="pins">קודים</button><button class="light" id="sms">חיבור SMS</button><button class="light" id="addkid">הוספת ילד</button></div>`;
+  document.getElementById('addkid').onclick = addKidForm;
   document.getElementById('out').onclick = doLogout;
   document.getElementById('pins').onclick = pinsForm;
   document.getElementById('sms').onclick = smsSetup;
@@ -433,6 +434,18 @@ async function smsSetup() {
   m.onclick = e => { if (e.target === m || e.target.id === 'cx') m.remove(); };
   m.querySelectorAll('[data-copy]').forEach(b => b.onclick = () =>
     navigator.clipboard.writeText(b.dataset.copy).then(() => toast('הועתק')));
+}
+
+function addKidForm() {
+  modal(`<h2 style="margin-top:0">הוספת ילד</h2>
+    <label>שם</label><input name="name" maxlength="30" required>
+    <label>תאריך לידה</label><input name="born" type="date" max="${today()}" required>
+    <div class="row">
+      <div><label>דמי כיס עד גיל 13</label><input name="under13" type="number" step="0.01" min="0" value="7" required></div>
+      <div><label>מגיל 13</label><input name="from13" type="number" step="0.01" min="0" value="10" required></div>
+    </div>
+    <p class="muted">אחרי ההוספה: להיכנס לילד ← הגדרות, ולקבוע לו קוד וטלפון. דמי הכיס יתחילו במוצאי השבת הקרובה.</p>`,
+    d => api('addKid', d).then(() => toast('נוסף')));
 }
 
 function pinsForm() {
