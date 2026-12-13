@@ -182,7 +182,12 @@ function renderNames(names, pendingCount) {
       ${names.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}
       <button class="parent" data-n="${PARENT}">כניסת הורה${pendingCount ? `<span class="badge">${pendingCount}</span>` : ''}</button>
     </div>`;
-  $app.querySelectorAll('[data-n]').forEach(b => b.onclick = () => renderPin(b.dataset.n, false));
+  // ילד: נכנסים ישר לצפייה, קוד נדרש רק כדי לעדכן
+  $app.querySelectorAll('[data-n]').forEach(b => b.onclick = async () => {
+    const n = b.dataset.n;
+    if (n === PARENT) return renderPin(n, false);
+    try { state = await call('viewKid', n); render(); } catch (e) { toast(e.message || e); }
+  });
 }
 
 function renderPin(who, setup) {
@@ -244,7 +249,7 @@ function armIdle() {
 function render() {
   armIdle();
   if (state.role === PARENT) return view.kid ? renderKid(state.kids.find(k => k.name === view.kid), true) : renderParent();
-  renderKid(state.me, false);
+  renderKid(state.me, false, state.role === 'צפייה');
 }
 
 function renderParent() {
@@ -302,10 +307,10 @@ function goalBlock(g, available, weekly, canEdit) {
       ${left > 0 && weeks ? ` · עוד כ-${weeks} שבועות בדמי כיס` : ''}${g.due ? ` · יעד: ${heDate(g.due)}` : ''}</div></div>`;
 }
 
-function renderKid(k, asParent) {
+function renderKid(k, asParent, readOnly) {
   $app.innerHTML = `
     <header><h1>${asParent ? '' : 'שלום '}${esc(k.name)}</h1>
-      <button class="ghost" id="out">${asParent ? 'חזרה' : 'יציאה'}</button></header>
+      <button class="ghost" id="out">${asParent || readOnly ? 'חזרה' : 'יציאה'}</button></header>
     <div class="card center">
       <div class="muted">הכסף שלי</div>
       <div class="big">${money(k.available)}</div>
@@ -315,16 +320,17 @@ function renderKid(k, asParent) {
         ${k.weekly ? `<div class="stat"><span class="muted">דמי כיס בשבוע</span><b>${money(k.weekly)}</b></div>` : ''}
       </div>
     </div>
+    ${readOnly ? `<button class="light" id="unlock" style="width:100%">🔒 לעדכון – הקלדת קוד</button>` : `
     <div class="actions">
       <button data-a="הוצאה">הוצאתי</button>
       <button data-a="מעשר">נתתי מעשר</button>
       <button data-a="הכנסה">קיבלתי כסף</button>
-    </div>
+    </div>`}
     ${asParent ? `<div class="row" style="margin-top:8px"><button class="light" data-a="דמי כיס">דמי כיס ידני</button><button class="light" id="settings">הגדרות ${esc(k.name)}</button></div>` : ''}
 
     <h2>יעדי חיסכון</h2>
-    ${k.goals.map(g => goalBlock(g, k.available, k.weekly, true)).join('') || '<div class="muted">אין עדיין יעדים</div>'}
-    <button class="light" id="goal" style="width:100%;margin-top:6px">+ יעד חדש</button>
+    ${k.goals.map(g => goalBlock(g, k.available, k.weekly, !readOnly)).join('') || '<div class="muted">אין עדיין יעדים</div>'}
+    ${readOnly ? '' : '<button class="light" id="goal" style="width:100%;margin-top:6px">+ יעד חדש</button>'}
 
     ${k.bank && (k.bank.text || k.bank.amount) ? `
       <h2>כסף בבנק</h2>
@@ -336,7 +342,10 @@ function renderKid(k, asParent) {
 
   document.getElementById('out').onclick = asParent ? () => { view.kid = null; render(); } : doLogout;
   $app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => txForm(k.name, b.dataset.a, asParent));
-  document.getElementById('goal').onclick = () => goalForm(k.name);
+  const goal = document.getElementById('goal');
+  if (goal) goal.onclick = () => goalForm(k.name);
+  const unlock = document.getElementById('unlock');
+  if (unlock) unlock.onclick = () => renderPin(k.name, false);
   const settings = document.getElementById('settings');
   if (settings) settings.onclick = () => kidSettingsForm(k);
   $app.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
