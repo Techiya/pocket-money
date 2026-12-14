@@ -429,7 +429,7 @@ function goalForm(kid) {
 
 /** הפרטים להעתקה להגדרת MacroDroid בטלפון ההורה */
 async function smsSetup() {
-  const { key } = await api('getSmsSetup');
+  const { key, parentPhones } = await api('getSmsSetup');
   const field = (label, val) => `<label>${label}</label>
     <div class="row"><input readonly dir="ltr" value="${esc(val)}"><button type="button" class="light small" style="flex:0 0 auto" data-copy="${esc(val)}">העתקה</button></div>`;
   const m = document.createElement('div');
@@ -438,9 +438,13 @@ async function smsSetup() {
     <p class="muted">את שני אלה מדביקים בפעולת "בקשת HTTP" ב-MacroDroid. המפתח סודי – לא לשתף.</p>
     ${field('כתובת', apiUrl() || '')}${field('מפתח (key)', key)}
     <p class="muted">לכל ילד צריך להזין מספר טלפון ב"הגדרות" שלו.</p>
+    <label>טלפונים של ההורים (לפקודות הורה ב-SMS, מופרדים בפסיק)</label>
+    <div class="row"><input id="pp" dir="ltr" type="tel" placeholder="05X-XXXXXXX, 05X-XXXXXXX" value="${esc(parentPhones || '')}"><button type="button" class="light small" style="flex:0 0 auto" id="ppsave">שמירה</button></div>
+    <p class="muted">מטלפון של הורה: #כמה · #ממתין · #אשר 123 · #הלל הוצאה 15 פיצה</p>
     <button type="button" id="cx" style="width:100%">סגירה</button></div>`;
   document.body.appendChild(m);
   m.onclick = e => { if (e.target === m || e.target.id === 'cx') m.remove(); };
+  m.querySelector('#ppsave').onclick = () => api('setParentPhones', m.querySelector('#pp').value).then(() => toast('נשמר'));
   m.querySelectorAll('[data-copy]').forEach(b => b.onclick = () =>
     navigator.clipboard.writeText(b.dataset.copy).then(() => toast('הועתק')));
 }
