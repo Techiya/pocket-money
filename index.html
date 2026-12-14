@@ -48,7 +48,7 @@
   .pad button.ok { background: var(--good); color: #fff; font-size: 18px; font-weight: 700; }
   .busy { position: fixed; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 50% 100%; animation: busy 1s linear infinite; z-index: 30; }
   @keyframes busy { from { background-position: -50% 0; } to { background-position: 150% 0; } }
-  .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .actions button { padding: 14px 6px; font-size: 15px; }
   .tx { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); gap: 10px; }
   .tx:last-child { border-bottom: 0; }
@@ -84,6 +84,10 @@ let token = sessionStorage.getItem('pm_token');
 let state = null;
 let view = { kid: null };
 let idleTimer;
+// קיצור דרך מהאייקון (לחיצה ארוכה): ?a=out וכו' – פותח ישר את הטופס אחרי הכניסה
+const QUICK = { out: 'הוצאה', in: 'הכנסה', maaser: 'מעשר', refund: 'החזר' };
+let quick = QUICK[new URLSearchParams(location.search).get('a')] || null;
+if (quick) history.replaceState(null, '', location.pathname + location.hash);
 
 const $app = document.getElementById('app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -177,7 +181,7 @@ async function start() {
 function renderNames(names, pendingCount) {
   $app.innerHTML = `
     <header><h1>דמי כיס</h1></header>
-    <p class="muted center">מי נכנס?</p>
+    <p class="muted center">${quick ? `מי נכנס כדי לרשום <b>${esc(quick)}</b>?` : 'מי נכנס?'}</p>
     <div class="names">
       ${names.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}
       <button class="parent" data-n="${PARENT}">כניסת הורה${pendingCount ? `<span class="badge">${pendingCount}</span>` : ''}</button>
@@ -185,7 +189,7 @@ function renderNames(names, pendingCount) {
   // ילד: נכנסים ישר לצפייה, קוד נדרש רק כדי לעדכן
   $app.querySelectorAll('[data-n]').forEach(b => b.onclick = async () => {
     const n = b.dataset.n;
-    if (n === PARENT) return renderPin(n, false);
+    if (n === PARENT || quick) return renderPin(n, false);
     try { state = await call('viewKid', n); render(); } catch (e) { toast(e.message || e); }
   });
 }
@@ -248,6 +252,17 @@ function armIdle() {
 
 function render() {
   armIdle();
+  if (quick && state.role !== 'צפייה') {
+    const type = quick; quick = null;
+    setTimeout(() => {
+      if (state.role !== PARENT) return txForm(state.me.name, type, false);
+      if (view.kid) return txForm(view.kid, type, true);
+      const names = state.kids.map(k => k.name);
+      modal(`<h2 style="margin-top:0">${esc(TITLES[type])}</h2><label>למי</label>
+        <select name="who">${names.map(n => `<option>${esc(n)}</option>`).join('')}</select>`,
+        d => { document.querySelector('.toast')?.remove(); txForm(d.who, type, true); });
+    }, 0);
+  }
   if (state.role === PARENT) return view.kid ? renderKid(state.kids.find(k => k.name === view.kid), true) : renderParent();
   renderKid(state.me, false, state.role === 'צפייה');
 }
@@ -325,6 +340,7 @@ function renderKid(k, asParent, readOnly) {
       <button data-a="הוצאה">הוצאתי</button>
       <button data-a="מעשר">נתתי מעשר</button>
       <button data-a="הכנסה">קיבלתי כסף</button>
+      <button data-a="החזר">קיבלתי החזר</button>
     </div>`}
     ${asParent ? `<div class="row" style="margin-top:8px"><button class="light" data-a="דמי כיס">דמי כיס ידני</button><button class="light" id="settings">הגדרות ${esc(k.name)}</button></div>` : ''}
 
@@ -384,11 +400,12 @@ function modal(html, onSubmit) {
   if (first) first.focus();
 }
 
-const TITLES = { 'הוצאה': 'הוצאה', 'מעשר': 'נתתי מעשר', 'הכנסה': 'קיבלתי כסף', 'דמי כיס': 'דמי כיס ידני', 'מעשר (היסטורי)': 'מעשר (היסטורי)' };
+const TITLES = { 'הוצאה': 'הוצאה', 'מעשר': 'נתתי מעשר', 'הכנסה': 'קיבלתי כסף', 'החזר': 'קיבלתי החזר (בלי מעשר)', 'דמי כיס': 'דמי כיס ידני', 'מעשר (היסטורי)': 'מעשר (היסטורי)' };
 
 /** הוספה, או עריכה ע"י הורה כשמועברת תנועה קיימת t */
 function txForm(kid, type, asParent, t) {
-  const note = type === 'הכנסה' && !asParent ? '<p class="muted">ההכנסה תיכנס ליתרה אחרי אישור הורה.</p>' : '';
+  const note = (['הכנסה', 'החזר'].includes(type) && !asParent ? '<p class="muted">הסכום ייכנס ליתרה אחרי אישור הורה.</p>' : '')
+    + (type === 'החזר' && !t ? '<p class="muted">החזר של כסף שהוצאת – לא נספר למעשר.</p>' : '');
   const typeSelect = t ? `<label>סוג</label><select name="type">${Object.keys(TITLES).map(x =>
     `<option value="${esc(x)}" ${x === type ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : '';
   modal(`<h2 style="margin-top:0">${t ? 'עריכה' : TITLES[type]}${asParent ? ' – ' + esc(kid) : ''}</h2>${note}${typeSelect}
