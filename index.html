@@ -38,6 +38,8 @@
   button:disabled { opacity: .5; }
   .names { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .names button { padding: 26px 10px; font-size: 20px; background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(20,30,60,.1); }
+  .names .nb { display: block; font-size: 24px; font-weight: 700; color: var(--accent, #4a5cf0); margin-top: 6px; }
+  .names .nm { display: block; font-size: 13px; color: #8a90a6; margin-top: 2px; }
   .names button.parent { grid-column: 1 / -1; background: var(--ink); color: #fff; padding: 16px; font-size: 17px; }
   .badge { display: inline-block; min-width: 22px; padding: 1px 7px; margin-inline-start: 8px; border-radius: 11px; background: var(--bad); color: #fff; font-size: 14px; font-weight: 700; }
   .pin-dots { display: flex; justify-content: center; gap: 12px; margin: 18px 0; }
@@ -175,15 +177,16 @@ async function start() {
     try { state = await call('getState', token); render(); return; } catch (e) { token = null; sessionStorage.removeItem('pm_token'); }
   }
   const info = await call('getLoginInfo');
-  info.needsSetup ? renderPin(PARENT, true) : renderNames(info.kids, info.pendingCount);
+  info.needsSetup ? renderPin(PARENT, true) : renderNames(info.kids, info.pendingCount, info.balances);
 }
 
-function renderNames(names, pendingCount) {
+function renderNames(names, pendingCount, balances) {
+  const bal = Object.fromEntries((balances || []).map(b => [b.name, b]));
   $app.innerHTML = `
     <header><h1>דמי כיס</h1></header>
     <p class="muted center">${quick ? `מי נכנס כדי לרשום <b>${esc(quick)}</b>?` : 'מי נכנס?'}</p>
     <div class="names">
-      ${names.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}
+      ${names.map(n => `<button data-n="${esc(n)}">${esc(n)}${bal[n] ? `<span class="nb">${money(bal[n].available)}</span><span class="nm">מעשר ${money(Math.max(bal[n].maaser, 0))}</span>` : ''}</button>`).join('')}
       <button class="parent" data-n="${PARENT}">כניסת הורה${pendingCount ? `<span class="badge">${pendingCount}</span>` : ''}</button>
     </div>`;
   // ילד: נכנסים ישר לצפייה, קוד נדרש רק כדי לעדכן
